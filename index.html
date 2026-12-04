@@ -1167,7 +1167,7 @@
             let totalViews = 0, totalInteractions = 0, totalReactions = 0, totalClicks = 0, totalComments = 0;
             let missingInstagramStories = 0;
             let extraWhatsappPostsFromLabels = 0;
-            let directWhatsappRows = 0;
+            let missingWhatsappLinks = 0;
 
             // Reset topics data
             topicsData = {};
@@ -1232,8 +1232,9 @@
                 if (oldLabelsStr.includes("#WHA") && platform !== "whatsapp") {
                     extraWhatsappPostsFromLabels++;
                     postsByPlatform["whatsapp"] = (postsByPlatform["whatsapp"] || 0) + 1;
-                } else if (platform === "whatsapp") {
-                    directWhatsappRows++;
+                }
+                if (platform === "whatsapp" && !link) {
+                    missingWhatsappLinks++;
                 }
 
                 totalViews += views;
@@ -1246,7 +1247,6 @@
             // I post WhatsApp reali ("riga") sono già contati in data.length. 
             // Aggiungiamo al totale solo quelli inseriti come label aggiuntiva dai vecchi file.
             const totalPosts = data.length + extraWhatsappPostsFromLabels;
-            const totalWhatsapp = extraWhatsappPostsFromLabels + directWhatsappRows;
             
             // Logica Titolo: Argomento Singolo vs Multi-Topic (Periodo)
             const uniqueTopics = Object.keys(topicsData);
@@ -1298,7 +1298,7 @@
                 generateList("Like e reazioni", reactionsByPlatform) +
                 generateList("Commenti", commentsByPlatform) +
                 generateList("Click", clicksByPlatform) +
-                generateLinkSection(linksByPlatform, missingInstagramStories, totalWhatsapp);
+                generateLinkSection(linksByPlatform, missingInstagramStories, missingWhatsappLinks + extraWhatsappPostsFromLabels);
 
             latestHtml = html;
             document.getElementById("report").innerHTML = html;
@@ -1315,8 +1315,6 @@
             };
 
             Object.keys(postsByPlatform).forEach(platform => {
-                if (platform === 'whatsapp') return; 
-                
                 campaignData.platforms[platform] = {
                     posts: postsByPlatform[platform] || 0,
                     views: viewsByPlatform[platform] || 0,
@@ -1326,17 +1324,7 @@
                     comments: commentsByPlatform[platform] || 0
                 };
             });
-            
-            if (totalWhatsapp > 0) {
-                campaignData.platforms["whatsapp"] = {
-                    posts: totalWhatsapp,
-                    views: 0,
-                    interactions: 0,
-                    reactions: 0,
-                    clicks: 0,
-                    comments: 0
-                };
-            }
+
         }
 
         function generateCharts(data) {
