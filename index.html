@@ -1072,22 +1072,36 @@
             return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
         }
 
-        function normalizeWhatsappRow(row) {
+        function normalizeWhatsappRow(row, sheet, rowNumber) {
             const platform = String(row["Platform"] || row["Canale"] || "").trim();
-            if (platform || String(row["Profile name"] || "").trim().toLowerCase() !== "whatsapp") {
+            const channel = platform || String(row["Profile name"] || "").trim();
+            if (channel.toLowerCase() !== "whatsapp") {
                 return row;
             }
 
             const normalized = { ...row, Platform: "WhatsApp" };
             // Nel tracciato manuale incollato nell'export Emplifi la data è in P
             // e l'autore in R. Solo in questo caso rimappiamo anche le metriche.
-            if (!row["Date"] && !row["Data"] && row["Description"] && row["Author ID"]) {
+            if (!platform && !row["Date"] && !row["Data"] && row["Description"] && row["Author ID"]) {
                 normalized.Date = row["Description"];
-                normalized["Total impressions"] = row["Total impressions"] || row["Interactions per 1000 followers"] || row["Organic interactions per 1000 followers"];
                 normalized["Total reactions"] = row["Total reactions"] || row["Positive comments"];
                 if (!row["Argomento"] && !row["Labels"] && typeof row["Organic likes"] === "string"
                     && /[a-zA-Z]/.test(row["Organic likes"])) {
                     normalized.Argomento = row["Organic likes"];
+                }
+            }
+            // Le righe manuali usano Z per il totale e Y per le impression organiche.
+            const candidates = [
+                row["Total impressions"], row["Organic impressions"], row["Visualizzazioni"],
+                sheet["Z" + rowNumber]?.v, sheet["Y" + rowNumber]?.v
+            ];
+            for (const candidate of candidates) {
+                const digits = String(candidate ?? "").trim().replace(/[\s\u00a0]/g, "");
+                if (!/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/.test(digits)) continue;
+                const count = Number(digits.replace(/[.,]/g, ""));
+                if (Number.isSafeInteger(count) && count > 0) {
+                    normalized["Total impressions"] = count;
+                    break;
                 }
             }
             return normalized;
@@ -1103,7 +1117,7 @@
                     const row = Object.fromEntries(Object.entries(rawRow).map(([header, value]) => [
                         header.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/\s+/g, " "), value
                     ]));
-                    return normalizeWhatsappRow(row);
+                    return normalizeWhatsappRow(row, sheet, rawRow.__rowNum__ + 1);
                 });
                 
                 globalExcelData = jsonData;
