@@ -1079,13 +1079,16 @@
             }
 
             const normalized = { ...row, Platform: "WhatsApp" };
-            // Alcune righe manuali contengono la data seriale Excel in Description.
-            if (!row["Date"] && !row["Data"] && typeof row["Description"] === "number") {
+            // Nel tracciato manuale incollato nell'export Emplifi la data è in P
+            // e l'autore in R. Solo in questo caso rimappiamo anche le metriche.
+            if (!row["Date"] && !row["Data"] && row["Description"] && row["Author ID"]) {
                 normalized.Date = row["Description"];
-            }
-            if (!row["Argomento"] && !row["Labels"] && typeof row["Organic likes"] === "string"
-                && /[a-zA-Z]/.test(row["Organic likes"])) {
-                normalized.Argomento = row["Organic likes"];
+                normalized["Total impressions"] = row["Total impressions"] || row["Interactions per 1000 followers"] || row["Organic interactions per 1000 followers"];
+                normalized["Total reactions"] = row["Total reactions"] || row["Positive comments"];
+                if (!row["Argomento"] && !row["Labels"] && typeof row["Organic likes"] === "string"
+                    && /[a-zA-Z]/.test(row["Organic likes"])) {
+                    normalized.Argomento = row["Organic likes"];
+                }
             }
             return normalized;
         }
@@ -1096,7 +1099,12 @@
                 const data = evt.target.result;
                 const workbook = XLSX.read(data, {type: 'binary'});
                 const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const jsonData = XLSX.utils.sheet_to_json(sheet, {defval: ""}).map(normalizeWhatsappRow);
+                const jsonData = XLSX.utils.sheet_to_json(sheet, {defval: ""}).map(rawRow => {
+                    const row = Object.fromEntries(Object.entries(rawRow).map(([header, value]) => [
+                        header.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/\s+/g, " "), value
+                    ]));
+                    return normalizeWhatsappRow(row);
+                });
                 
                 globalExcelData = jsonData;
 
