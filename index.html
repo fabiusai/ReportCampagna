@@ -1072,13 +1072,31 @@
             return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
         }
 
+        function normalizeWhatsappRow(row) {
+            const platform = String(row["Platform"] || row["Canale"] || "").trim();
+            if (platform || String(row["Profile name"] || "").trim().toLowerCase() !== "whatsapp") {
+                return row;
+            }
+
+            const normalized = { ...row, Platform: "WhatsApp" };
+            // Alcune righe manuali contengono la data seriale Excel in Description.
+            if (!row["Date"] && !row["Data"] && typeof row["Description"] === "number") {
+                normalized.Date = row["Description"];
+            }
+            if (!row["Argomento"] && !row["Labels"] && typeof row["Organic likes"] === "string"
+                && /[a-zA-Z]/.test(row["Organic likes"])) {
+                normalized.Argomento = row["Organic likes"];
+            }
+            return normalized;
+        }
+
         function processExcelFile(file) {
             const reader = new FileReader();
             reader.onload = function(evt) {
                 const data = evt.target.result;
                 const workbook = XLSX.read(data, {type: 'binary'});
                 const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const jsonData = XLSX.utils.sheet_to_json(sheet, {defval: ""});
+                const jsonData = XLSX.utils.sheet_to_json(sheet, {defval: ""}).map(normalizeWhatsappRow);
                 
                 globalExcelData = jsonData;
 
